@@ -1,5 +1,13 @@
 # @rpallas/outcrop
 
+## 1.2.0
+
+### Minor Changes
+
+- [#10](https://github.com/rpallas/outcrop/pull/10) [`8ae4877`](https://github.com/rpallas/outcrop/commit/8ae48774b77b1da6eac3b8f59a99222afaae6bc2) Thanks [@rpallas](https://github.com/rpallas)! - Add PlatformMicrovmTokenInjection, a Lambda@Edge origin-request behaviour that looks up a MicroVM endpoint and token in DynamoDB and sets the proxy headers CloudFront needs for an edit preview.
+
+- [#10](https://github.com/rpallas/outcrop/pull/10) [`8ae4877`](https://github.com/rpallas/outcrop/commit/8ae48774b77b1da6eac3b8f59a99222afaae6bc2) Thanks [@rpallas](https://github.com/rpallas)! - Add PlatformMicrovmImage, wrapping CfnMicrovmImage with a build role, an execution role, a code asset, ARM64 defaults and grantRun. Raise the aws-cdk-lib peer dependency minimum from ^2.200.0 to ^2.276.0, the first release that includes CfnMicrovmImage. The image build stays asynchronous: callers poll GetMicrovmImage, and running MicroVMs stay outside CloudFormation.
+
 ## 1.1.0
 
 No changes in this release.

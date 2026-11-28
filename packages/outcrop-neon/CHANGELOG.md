@@ -1,5 +1,12 @@
 # @rpallas/outcrop-neon
 
+## 1.2.0
+
+### Patch Changes
+
+- Updated dependencies [[`8ae4877`](https://github.com/rpallas/outcrop/commit/8ae48774b77b1da6eac3b8f59a99222afaae6bc2), [`8ae4877`](https://github.com/rpallas/outcrop/commit/8ae48774b77b1da6eac3b8f59a99222afaae6bc2)]:
+  - @rpallas/outcrop@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes
