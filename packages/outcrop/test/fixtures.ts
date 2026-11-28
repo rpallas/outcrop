@@ -34,6 +34,9 @@ export interface TestAppOptions {
 /** Entry file used by function tests. */
 export const HANDLER_ENTRY = path.join(__dirname, "fixtures", "handler.ts");
 
+/** Dockerfile and template used by MicroVM image tests. */
+export const MICROVM_DIRECTORY = path.join(__dirname, "fixtures", "microvm");
+
 /** Entry directory used by Python function tests. */
 export const PYTHON_ENTRY = path.join(__dirname, "fixtures", "python");
 

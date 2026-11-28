@@ -922,6 +922,24 @@ exports[`account baseline synthesises dev 1`] = `
             ],
           },
         ],
+        "ResourceTags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "example-platform",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "platform",
+          },
+        ],
       },
       "Type": "AWS::Budgets::Budget",
     },
@@ -4096,6 +4114,24 @@ exports[`account baseline synthesises prod 1`] = `
                 "SubscriptionType": "EMAIL",
               },
             ],
+          },
+        ],
+        "ResourceTags": [
+          {
+            "Key": "platform:env",
+            "Value": "prod",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "example-platform",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "platform",
           },
         ],
       },

@@ -34,10 +34,11 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1130.0",
     "zod": "^4.6.1"
   },
   "peerDependencies": {
-    "aws-cdk-lib": "^2.200.0",
+    "aws-cdk-lib": "^2.276.0",
     "constructs": "^10.0.0"
   },
   "optionalDependencies": {

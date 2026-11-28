@@ -88,6 +88,20 @@ const ALLOWED_HOSTS = [
 
 const FORBIDDEN_SUBSTRINGS = ["codeartifact", "bitbucket", "datadog", "pagerduty", "launchdarkly"];
 
+/**
+ * `codeArtifact` / `CodeArtifact` is the source property on `AWS::Lambda::MicrovmImage`.
+ * The lowercase service name stays forbidden.
+ */
+export const forbiddenVendorHit = (line: string, substring: string): boolean => {
+  if (substring === "codeartifact") {
+    const withoutMicrovmProperty = line
+      .replace(/\bcodeArtifact\b/g, "")
+      .replace(/\bCodeArtifact\b/g, "");
+    return withoutMicrovmProperty.toLowerCase().includes(substring);
+  }
+  return line.toLowerCase().includes(substring);
+};
+
 const HOST_RE = /\b(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|tv|uk|co\.uk|tech|app|cloud)\b/gi;
 const ACCOUNT_ID_RE = /\b\d{12}\b/g;
 const ORG_ID_RE = /\b(o-[a-z0-9]{10,32}|ou-[a-z0-9]{4,32}-[a-z0-9]{8,32}|r-[a-z0-9]{4,32})\b/g;
@@ -111,10 +125,9 @@ const scan = (file: string, contents: string): Violation[] => {
   const violations: Violation[] = [];
   contents.split("\n").forEach((line, index) => {
     const lineNumber = index + 1;
-    const lower = line.toLowerCase();
 
     for (const substring of FORBIDDEN_SUBSTRINGS) {
-      if (lower.includes(substring)) {
+      if (forbiddenVendorHit(line, substring)) {
         violations.push({
           file,
           line: lineNumber,
@@ -184,5 +197,17 @@ describe("repository denylist", () => {
     });
     const report = violations.map((v) => `${v.file}:${v.line} ${v.reason}: ${v.value}`).join("\n");
     expect(report).toBe("");
+  });
+});
+
+describe("forbidden vendor names", () => {
+  it("allows the MicroVM image CodeArtifact property and still flags the service", () => {
+    expect(forbiddenVendorHit("codeArtifact: { uri: asset.s3ObjectUrl },", "codeartifact")).toBe(
+      false,
+    );
+    expect(
+      forbiddenVendorHit('"CodeArtifact": { "Uri": "s3://bucket/key.zip" },', "codeartifact"),
+    ).toBe(false);
+    expect(forbiddenVendorHit("publish packages to codeartifact", "codeartifact")).toBe(true);
   });
 });

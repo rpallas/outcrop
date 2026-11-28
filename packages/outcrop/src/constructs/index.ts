@@ -1,4 +1,5 @@
 export * from "./function";
+export * from "./microvm-image";
 export * from "./queue";
 export * from "./table";
 export * from "./bucket";
@@ -23,3 +24,4 @@ export * from "./stream";
 export * from "./delivery-stream";
 export * from "./function-alarms";
 export * from "./python-function";
+export * from "./microvm-token-injection";
