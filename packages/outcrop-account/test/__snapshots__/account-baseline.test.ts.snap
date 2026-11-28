@@ -954,6 +954,24 @@ exports[`AccountBaselineStack matches the snapshot 1`] = `
             ],
           },
         ],
+        "ResourceTags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "example-platform",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "platform",
+          },
+        ],
       },
       "Type": "AWS::Budgets::Budget",
     },

@@ -10,12 +10,14 @@ The library is Lambda-first by design ([ADR 0001](adr/0001-monorepo-and-packagin
 - CLI `add` sub-command to add a variant to an existing service instead of only at creation time.
 - Preview sweeper workflow that destroys previews older than a configurable age when PR close events were missed.
 - Generated dashboards per service published to a `docs`-style landing page in CloudWatch.
+- `PlatformMicrovmImage`: a long-lived Lambda MicroVM image (build role, code asset, ARM64 by default, lifecycle hooks, logging). CloudFormation does not wait for the asynchronous build; callers poll `GetMicrovmImage`. Running, suspending and terminating MicroVMs stays outside CloudFormation, through `grantRun`. This does not change the Lambda-first model.
+- MicroVM edit previews: `PlatformMicrovmTokenInjection` adds a Lambda@Edge origin-request function that reads a DynamoDB session row and injects the MicroVM proxy token. Running MicroVMs stay outside CloudFormation.
 
 ## Deferred
 
 ### Containers (ECS / App Runner / EKS)
 
-Not planned for the core library. The naming, SSM and preview model are all compute-agnostic, so an `@rpallas/outcrop-containers` package could exist, but the reusable workflows, cost model (per-preview stacks that idle at zero cost) and alarm set are all built around Lambda. Services that outgrow Lambda should move to a dedicated ECS platform rather than force the preview model onto long-running tasks. Lambda container images (`DockerImageFunction`) are a supported middle ground and can be added to `PlatformFunction` without changing the model.
+Not planned for the core library. The naming, SSM and preview model are all compute-agnostic, so an `@rpallas/outcrop-containers` package could exist, but the reusable workflows, cost model (per-preview stacks that idle at zero cost) and alarm set are all built around Lambda. Services that outgrow Lambda should move to a dedicated ECS platform rather than force the preview model onto long-running tasks. Lambda container images (`DockerImageFunction`) are a supported middle ground and can be added to `PlatformFunction` without changing the model. A Lambda MicroVM image is a snapshot resource in this library; the running MicroVM is still not a stack resource.
 
 ### Relational databases on AWS (RDS / Aurora)
 

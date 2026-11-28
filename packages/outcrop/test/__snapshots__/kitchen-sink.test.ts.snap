@@ -2462,6 +2462,78 @@ def sort_filter_rules(json_obj):
       },
       "Type": "AWS::IAM::Policy",
     },
+    "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A": {
+      "DependsOn": [
+        "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825",
+      ],
+      "Properties": {
+        "Code": {
+          "S3Bucket": "cdk-hnb659fds-assets-111111111111-eu-west-1",
+          "S3Key": "<ASSET_HASH>.zip",
+        },
+        "Handler": "__entrypoint__.handler",
+        "MemorySize": 128,
+        "Role": {
+          "Fn::GetAtt": [
+            "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs24.x",
+        "Timeout": 900,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Sub": "arn:\${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+          },
+        ],
+        "Policies": [
+          {
+            "PolicyDocument": {
+              "Statement": [
+                {
+                  "Action": [
+                    "ssm:GetParameter",
+                  ],
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":ssm:us-east-1:111111111111:parameter/cdk/EdgeFunctionArn/*",
+                      ],
+                    ],
+                  },
+                },
+              ],
+              "Version": "2012-10-17",
+            },
+            "PolicyName": "Inline",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
     "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
       "DependsOn": [
         "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
@@ -2524,7 +2596,7 @@ def sort_filter_rules(json_obj):
           "Fn::Join": [
             "",
             [
-              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# orders (dev)"}},{"type":"metric","width":8,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"API requests","region":"",
+              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# orders (dev)","background":"transparent"}},{"type":"metric","width":8,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"API requests","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -2838,6 +2910,97 @@ def sort_filter_rules(json_obj):
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
+    },
+    "EditSessionsD9FDF6CF": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "hostname",
+            "AttributeType": "S",
+          },
+        ],
+        "BillingMode": "PAY_PER_REQUEST",
+        "KeySchema": [
+          {
+            "AttributeName": "hostname",
+            "KeyType": "HASH",
+          },
+        ],
+        "Replicas": [
+          {
+            "DeletionProtectionEnabled": false,
+            "PointInTimeRecoverySpecification": {
+              "PointInTimeRecoveryEnabled": true,
+            },
+            "Region": "eu-west-1",
+            "Tags": [
+              {
+                "Key": "platform:env",
+                "Value": "dev",
+              },
+              {
+                "Key": "platform:managed-by",
+                "Value": "outcrop",
+              },
+              {
+                "Key": "platform:project",
+                "Value": "Example Platform",
+              },
+              {
+                "Key": "platform:repository",
+                "Value": "example-org/orders",
+              },
+              {
+                "Key": "platform:service",
+                "Value": "orders",
+              },
+            ],
+          },
+        ],
+        "SSESpecification": {
+          "SSEEnabled": false,
+        },
+        "TableName": "orders-edit-sessions",
+        "TimeToLiveSpecification": {
+          "AttributeName": "expiresAt",
+          "Enabled": true,
+        },
+      },
+      "Type": "AWS::DynamoDB::GlobalTable",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "EditSessionsOriginRequestArnReader3188559C": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "ParameterName": "/cdk/EdgeFunctionArn/eu-west-1/KitchenSink/EditSessions/OriginRequest",
+        "RefreshToken": "OriginRequestCurrentVersionD6F77E9F578a37d6c70f5b72fdfcc85d8a4ecaef",
+        "Region": "us-east-1",
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "Custom::CrossRegionStringParameterReader",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "EditSessionsViewerHostArnReaderCF72F041": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "ParameterName": "/cdk/EdgeFunctionArn/eu-west-1/KitchenSink/EditSessions/ViewerHost",
+        "RefreshToken": "ViewerHostCurrentVersion5BEF4F166c43f7341e9266586726f1f033968e8a",
+        "Region": "us-east-1",
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "Custom::CrossRegionStringParameterReader",
+      "UpdateReplacePolicy": "Delete",
     },
     "FirewallAssociation10031DE0F": {
       "Properties": {
@@ -3503,6 +3666,53 @@ def sort_filter_rules(json_obj):
               "Resource": {
                 "Fn::GetAtt": [
                   "Clicks81B5095A",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "dynamodb:BatchWriteItem",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem",
+                "dynamodb:DeleteItem",
+                "dynamodb:DescribeTable",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "EditSessionsD9FDF6CF",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "lambda:RunMicrovm",
+                "lambda:SuspendMicrovm",
+                "lambda:ResumeMicrovm",
+                "lambda:TerminateMicrovm",
+                "lambda:CreateMicrovmAuthToken",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "PreviewImageA77AFEC1",
+                  "ImageArn",
+                ],
+              },
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "lambda.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "PreviewImageExecutionRole961FE327",
                   "Arn",
                 ],
               },
@@ -5228,6 +5438,25 @@ def sort_filter_rules(json_obj):
           "Statement": [
             {
               "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":states:eu-west-1:111111111111:stateMachine:*",
+                      ],
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "states.amazonaws.com",
@@ -5685,6 +5914,343 @@ def sort_filter_rules(json_obj):
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "PreviewImageA77AFEC1": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "AdditionalOsCapabilities": [],
+        "BaseImageArn": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              {
+                "Ref": "AWS::Partition",
+              },
+              ":lambda:eu-west-1:aws:microvm-image:al2023-1",
+            ],
+          ],
+        },
+        "BaseImageVersion": "4",
+        "BuildRoleArn": {
+          "Fn::GetAtt": [
+            "PreviewImageBuildRole21FE7887",
+            "Arn",
+          ],
+        },
+        "CodeArtifact": {
+          "Uri": "s3://cdk-hnb659fds-assets-111111111111-eu-west-1/<ASSET_HASH>.zip",
+        },
+        "CpuConfigurations": [
+          {
+            "Architecture": "ARM_64",
+          },
+        ],
+        "Description": "orders MicroVM image (dev)",
+        "EgressNetworkConnectors": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":lambda:eu-west-1:aws:network-connector:aws-network-connector:INTERNET_EGRESS",
+              ],
+            ],
+          },
+        ],
+        "EnvironmentVariables": [],
+        "Hooks": {
+          "MicrovmHooks": {
+            "Resume": "ENABLED",
+            "Run": "ENABLED",
+            "Suspend": "ENABLED",
+            "Terminate": "ENABLED",
+          },
+          "MicrovmImageHooks": {
+            "Ready": "ENABLED",
+          },
+          "Port": 3000,
+        },
+        "Logging": {
+          "CloudWatch": {
+            "LogGroup": {
+              "Ref": "PreviewImageLogGroupD6E8909F",
+            },
+          },
+        },
+        "Name": "orders-preview-image",
+        "Resources": [
+          {
+            "MinimumMemoryInMiB": 2048,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
+          },
+        ],
+      },
+      "Type": "AWS::Lambda::MicrovmImage",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "PreviewImageBuildRole21FE7887": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Builds MicroVM image orders-preview-image",
+        "RoleName": "orders-preview-image-build",
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "PreviewImageBuildRoleDefaultPolicy871D0986": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "s3:GetObject*",
+                "s3:GetBucket*",
+                "s3:List*",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::cdk-hnb659fds-assets-111111111111-eu-west-1",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::cdk-hnb659fds-assets-111111111111-eu-west-1/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "logs:CreateLogGroup",
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "PreviewImageLogGroupD6E8909F",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "PreviewImageLogGroupD6E8909F",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "PreviewImageBuildRoleDefaultPolicy871D0986",
+        "Roles": [
+          {
+            "Ref": "PreviewImageBuildRole21FE7887",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "PreviewImageExecutionRole961FE327": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Assumed by MicroVMs launched from orders-preview-image",
+        "RoleName": "orders-preview-image-run",
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "PreviewImageExecutionRoleDefaultPolicyF1E47E1F": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "logs:CreateLogGroup",
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "PreviewImageLogGroupD6E8909F",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "PreviewImageLogGroupD6E8909F",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "PreviewImageExecutionRoleDefaultPolicyF1E47E1F",
+        "Roles": [
+          {
+            "Ref": "PreviewImageExecutionRole961FE327",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "PreviewImageLogGroupD6E8909F": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "LogGroupName": "/aws/lambda-microvms/orders-preview-image",
+        "RetentionInDays": 90,
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Delete",
     },
     "Realtime76B7E44C": {
       "Properties": {
@@ -7086,7 +7652,7 @@ def sort_filter_rules(json_obj):
           "Fn::Join": [
             "",
             [
-              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# orders (dev)"}},{"type":"metric","width":8,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"Table orders: capacity","region":"",
+              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# orders (dev)","background":"transparent"}},{"type":"metric","width":8,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"Table orders: capacity","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -7947,7 +8513,39 @@ def sort_filter_rules(json_obj):
                   "QueueName",
                 ],
               },
-              "",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":163,"properties":{"title":"Alarms","alarms":["",
+              "",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":0,"y":163,"properties":{"view":"timeSeries","title":"Table edit-sessions: capacity","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["AWS/DynamoDB","ConsumedReadCapacityUnits","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","ConsumedWriteCapacityUnits","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":8,"y":163,"properties":{"view":"timeSeries","title":"Table edit-sessions: throttles","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["AWS/DynamoDB","ReadThrottleEvents","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","WriteThrottleEvents","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":163,"properties":{"view":"timeSeries","title":"Table edit-sessions: errors","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["AWS/DynamoDB","UserErrors",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","ConditionalCheckFailedRequests","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":169,"properties":{"title":"Alarms","alarms":["",
               {
                 "Fn::GetAtt": [
                   "OrdersThrottlesAlarm7519FA31",
@@ -12453,6 +13051,78 @@ def sort_filter_rules(json_obj):
       },
       "Type": "AWS::IAM::Policy",
     },
+    "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A": {
+      "DependsOn": [
+        "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825",
+      ],
+      "Properties": {
+        "Code": {
+          "S3Bucket": "cdk-hnb659fds-assets-111111111111-eu-west-1",
+          "S3Key": "<ASSET_HASH>.zip",
+        },
+        "Handler": "__entrypoint__.handler",
+        "MemorySize": 128,
+        "Role": {
+          "Fn::GetAtt": [
+            "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs24.x",
+        "Timeout": 900,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Sub": "arn:\${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+          },
+        ],
+        "Policies": [
+          {
+            "PolicyDocument": {
+              "Statement": [
+                {
+                  "Action": [
+                    "ssm:GetParameter",
+                  ],
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":ssm:us-east-1:111111111111:parameter/cdk/EdgeFunctionArn/*",
+                      ],
+                    ],
+                  },
+                },
+              ],
+              "Version": "2012-10-17",
+            },
+            "PolicyName": "Inline",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
     "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
       "DependsOn": [
         "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
@@ -12515,7 +13185,7 @@ def sort_filter_rules(json_obj):
           "Fn::Join": [
             "",
             [
-              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# orders (dev)"}},{"type":"metric","width":8,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"API requests","region":"",
+              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# orders (dev)","background":"transparent"}},{"type":"metric","width":8,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"API requests","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -12851,6 +13521,105 @@ def sort_filter_rules(json_obj):
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
+    },
+    "EditSessionsD9FDF6CF": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "hostname",
+            "AttributeType": "S",
+          },
+        ],
+        "BillingMode": "PAY_PER_REQUEST",
+        "KeySchema": [
+          {
+            "AttributeName": "hostname",
+            "KeyType": "HASH",
+          },
+        ],
+        "Replicas": [
+          {
+            "DeletionProtectionEnabled": false,
+            "PointInTimeRecoverySpecification": {
+              "PointInTimeRecoveryEnabled": false,
+            },
+            "Region": "eu-west-1",
+            "Tags": [
+              {
+                "Key": "platform:env",
+                "Value": "dev",
+              },
+              {
+                "Key": "platform:managed-by",
+                "Value": "outcrop",
+              },
+              {
+                "Key": "platform:pr-number",
+                "Value": "7",
+              },
+              {
+                "Key": "platform:preview-id",
+                "Value": "abc-123",
+              },
+              {
+                "Key": "platform:project",
+                "Value": "Example Platform",
+              },
+              {
+                "Key": "platform:repository",
+                "Value": "example-org/orders",
+              },
+              {
+                "Key": "platform:service",
+                "Value": "orders",
+              },
+            ],
+          },
+        ],
+        "SSESpecification": {
+          "SSEEnabled": false,
+        },
+        "TableName": "abc-123-orders-edit-sessions",
+        "TimeToLiveSpecification": {
+          "AttributeName": "expiresAt",
+          "Enabled": true,
+        },
+      },
+      "Type": "AWS::DynamoDB::GlobalTable",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "EditSessionsOriginRequestArnReader3188559C": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "ParameterName": "/cdk/EdgeFunctionArn/eu-west-1/KitchenSink/EditSessions/OriginRequest",
+        "RefreshToken": "OriginRequestCurrentVersionD6F77E9Fa6aa26acf63e981ec8767f32ac0c420e",
+        "Region": "us-east-1",
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "Custom::CrossRegionStringParameterReader",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "EditSessionsViewerHostArnReaderCF72F041": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "ParameterName": "/cdk/EdgeFunctionArn/eu-west-1/KitchenSink/EditSessions/ViewerHost",
+        "RefreshToken": "ViewerHostCurrentVersion5BEF4F16ad706438adb57a3b36fcebb68cef2974",
+        "Region": "us-east-1",
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "Custom::CrossRegionStringParameterReader",
+      "UpdateReplacePolicy": "Delete",
     },
     "FirewallAssociation10031DE0F": {
       "Properties": {
@@ -13535,6 +14304,53 @@ def sort_filter_rules(json_obj):
               "Resource": {
                 "Fn::GetAtt": [
                   "Clicks81B5095A",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "dynamodb:BatchWriteItem",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem",
+                "dynamodb:DeleteItem",
+                "dynamodb:DescribeTable",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "EditSessionsD9FDF6CF",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": [
+                "lambda:RunMicrovm",
+                "lambda:SuspendMicrovm",
+                "lambda:ResumeMicrovm",
+                "lambda:TerminateMicrovm",
+                "lambda:CreateMicrovmAuthToken",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "PreviewImageA77AFEC1",
+                  "ImageArn",
+                ],
+              },
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "lambda.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "PreviewImageExecutionRole961FE327",
                   "Arn",
                 ],
               },
@@ -15344,6 +16160,25 @@ def sort_filter_rules(json_obj):
           "Statement": [
             {
               "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":states:eu-west-1:111111111111:stateMachine:*",
+                      ],
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "states.amazonaws.com",
@@ -15839,6 +16674,375 @@ def sort_filter_rules(json_obj):
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "PreviewImageA77AFEC1": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "AdditionalOsCapabilities": [],
+        "BaseImageArn": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              {
+                "Ref": "AWS::Partition",
+              },
+              ":lambda:eu-west-1:aws:microvm-image:al2023-1",
+            ],
+          ],
+        },
+        "BaseImageVersion": "4",
+        "BuildRoleArn": {
+          "Fn::GetAtt": [
+            "PreviewImageBuildRole21FE7887",
+            "Arn",
+          ],
+        },
+        "CodeArtifact": {
+          "Uri": "s3://cdk-hnb659fds-assets-111111111111-eu-west-1/<ASSET_HASH>.zip",
+        },
+        "CpuConfigurations": [
+          {
+            "Architecture": "ARM_64",
+          },
+        ],
+        "Description": "orders MicroVM image (dev)",
+        "EgressNetworkConnectors": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":lambda:eu-west-1:aws:network-connector:aws-network-connector:INTERNET_EGRESS",
+              ],
+            ],
+          },
+        ],
+        "EnvironmentVariables": [],
+        "Hooks": {
+          "MicrovmHooks": {
+            "Resume": "ENABLED",
+            "Run": "ENABLED",
+            "Suspend": "ENABLED",
+            "Terminate": "ENABLED",
+          },
+          "MicrovmImageHooks": {
+            "Ready": "ENABLED",
+          },
+          "Port": 3000,
+        },
+        "Logging": {
+          "CloudWatch": {
+            "LogGroup": {
+              "Ref": "PreviewImageLogGroupD6E8909F",
+            },
+          },
+        },
+        "Name": "abc-123-orders-preview-image",
+        "Resources": [
+          {
+            "MinimumMemoryInMiB": 2048,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:pr-number",
+            "Value": "7",
+          },
+          {
+            "Key": "platform:preview-id",
+            "Value": "abc-123",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
+          },
+        ],
+      },
+      "Type": "AWS::Lambda::MicrovmImage",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "PreviewImageBuildRole21FE7887": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Builds MicroVM image abc-123-orders-preview-image",
+        "RoleName": "abc-123-orders-preview-image-build",
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:pr-number",
+            "Value": "7",
+          },
+          {
+            "Key": "platform:preview-id",
+            "Value": "abc-123",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "PreviewImageBuildRoleDefaultPolicy871D0986": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "s3:GetObject*",
+                "s3:GetBucket*",
+                "s3:List*",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::cdk-hnb659fds-assets-111111111111-eu-west-1",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::cdk-hnb659fds-assets-111111111111-eu-west-1/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "logs:CreateLogGroup",
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "PreviewImageLogGroupD6E8909F",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "PreviewImageLogGroupD6E8909F",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "PreviewImageBuildRoleDefaultPolicy871D0986",
+        "Roles": [
+          {
+            "Ref": "PreviewImageBuildRole21FE7887",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "PreviewImageExecutionRole961FE327": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Assumed by MicroVMs launched from abc-123-orders-preview-image",
+        "RoleName": "abc-123-orders-preview-image-run",
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:pr-number",
+            "Value": "7",
+          },
+          {
+            "Key": "platform:preview-id",
+            "Value": "abc-123",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "PreviewImageExecutionRoleDefaultPolicyF1E47E1F": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "logs:CreateLogGroup",
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "PreviewImageLogGroupD6E8909F",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "PreviewImageLogGroupD6E8909F",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "PreviewImageExecutionRoleDefaultPolicyF1E47E1F",
+        "Roles": [
+          {
+            "Ref": "PreviewImageExecutionRole961FE327",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "PreviewImageLogGroupD6E8909F": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "LogGroupName": "/aws/lambda-microvms/abc-123-orders-preview-image",
+        "RetentionInDays": 7,
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:pr-number",
+            "Value": "7",
+          },
+          {
+            "Key": "platform:preview-id",
+            "Value": "abc-123",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Delete",
     },
     "Realtime76B7E44C": {
       "Properties": {
@@ -17308,7 +18512,7 @@ def sort_filter_rules(json_obj):
           "Fn::Join": [
             "",
             [
-              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# orders (dev)"}},{"type":"metric","width":8,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"Table orders: capacity","region":"",
+              "{"widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# orders (dev)","background":"transparent"}},{"type":"metric","width":8,"height":6,"x":0,"y":1,"properties":{"view":"timeSeries","title":"Table orders: capacity","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -18153,7 +19357,39 @@ def sort_filter_rules(json_obj):
                   "QueueName",
                 ],
               },
-              "",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":157,"properties":{"title":"Alarms","alarms":["",
+              "",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":0,"y":157,"properties":{"view":"timeSeries","title":"Table edit-sessions: capacity","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["AWS/DynamoDB","ConsumedReadCapacityUnits","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","ConsumedWriteCapacityUnits","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":8,"y":157,"properties":{"view":"timeSeries","title":"Table edit-sessions: throttles","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["AWS/DynamoDB","ReadThrottleEvents","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","WriteThrottleEvents","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":157,"properties":{"view":"timeSeries","title":"Table edit-sessions: errors","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["AWS/DynamoDB","UserErrors",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","ConditionalCheckFailedRequests","TableName","",
+              {
+                "Ref": "EditSessionsD9FDF6CF",
+              },
+              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":163,"properties":{"title":"Alarms","alarms":["",
               {
                 "Fn::GetAtt": [
                   "OrdersThrottlesAlarm7519FA31",

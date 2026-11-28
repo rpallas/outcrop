@@ -80,29 +80,31 @@ Every construct derives physical names through `PlatformNaming`, applies the sta
 
 ## Constructs
 
-| Construct                                                            | Wraps                              | Highlights                                                                                           |
-| -------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [`PlatformFunction`](../../docs/constructs/function.md)              | `NodejsFunction`                   | ARM64, X-Ray, explicit log group, platform env vars, optional DLQ, `addStandardAlarms()`             |
-| [`PlatformHttpApi`](../../docs/constructs/http-api.md)               | `HttpApi`                          | Access logs, throttling, CORS, custom domain + Route 53, `addLambdaRoute`, `PlatformHttpAuthorizers` |
-| [`PlatformRestApi`](../../docs/constructs/rest-api.md)               | `RestApi`                          | JSON access logs, X-Ray, env stage, custom domain, validators, API keys, usage plans, WAF            |
-| [`PlatformWebSocketApi`](../../docs/constructs/websocket-api.md)     | `WebSocketApi`                     | `$connect`/`$disconnect`/`$default` + custom routes, env stage, access logs, optional domain         |
-| [`PlatformTable`](../../docs/constructs/table.md)                    | `TableV2`                          | On-demand, PITR outside previews, `addGsi`, throttle / system error alarms                           |
-| [`PlatformQueue`](../../docs/constructs/queue.md)                    | `Queue`                            | SSE, TLS, optional DLQ, age / depth / DLQ alarms                                                     |
-| [`PlatformBucket`](../../docs/constructs/bucket.md)                  | `Bucket`                           | Private, TLS, encryption, lifecycle helpers, notification helpers                                    |
-| [`PlatformTopic`](../../docs/constructs/topic.md)                    | `Topic`                            | KMS (account key), TLS policy, Lambda / SQS subscription helpers                                     |
-| [`PlatformEventBus`](../../docs/constructs/event-bus.md)             | `EventBus`                         | Named bus, optional archive, `grantPutEvents`, `fromPlatform()` for the environment bus              |
-| [`PlatformEventRule`](../../docs/constructs/event-rule.md)           | `Rule`                             | `eventNames` shorthand, automatic target wiring, DLQ, retries                                        |
-| [`PlatformSchedule`](../../docs/constructs/schedule.md)              | Scheduler `Schedule`               | `cron()`/`rate()` strings, Lambda / SQS / Step Functions targets, disabled in previews by default    |
-| [`PlatformStateMachine`](../../docs/constructs/state-machine.md)     | `StateMachine`                     | Tracing, log group with platform retention, ALL logs in previews                                     |
-| [`PlatformDistribution`](../../docs/constructs/distribution.md)      | `Distribution`                     | Custom domain (us-east-1 cert, A/AAAA aliases), TLS 1.2 2021, HTTP/2+3, access logs                  |
-| [`PlatformStaticSite`](../../docs/constructs/static-site.md)         | bucket + distribution + deployment | OAC, SPA fallback, security headers, optional API origin                                             |
-| [`PlatformUserPool`](../../docs/constructs/user-pool.md)             | `UserPool`                         | Strong password policy, optional MFA, hosted UI client helper, lazy default client                   |
-| [`PlatformKey`](../../docs/constructs/key.md)                        | `Key`                              | Rotation, alias from naming, organisation / principal grants                                         |
-| [`PlatformSecret`](../../docs/constructs/secret.md)                  | `Secret`                           | Generated or explicit value, ARN published to the SSM contract, `fromPlatform()`                     |
-| [`PlatformParameter`](../../docs/constructs/parameter.md)            | `StringParameter`                  | Writes under `/platform/services/{service}/...`, automatic tier, `serviceValue()`                    |
-| [`PlatformWebAcl`](../../docs/constructs/web-acl.md)                 | `CfnWebACL`                        | AWS managed rule groups, IP rate limit, REST API association, `forDistribution()`                    |
-| [`PlatformEmailIdentity`](../../docs/constructs/email-identity.md)   | SES `EmailIdentity`                | Easy DKIM records in the platform zone, MAIL FROM, configuration set, scoped `grantSend`             |
-| [`PlatformCustomResource`](../../docs/constructs/custom-resource.md) | `CustomResource`                   | Shared provider per handler, typed properties                                                        |
+| Construct                                                                           | Wraps                              | Highlights                                                                                           |
+| ----------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [`PlatformFunction`](../../docs/constructs/function.md)                             | `NodejsFunction`                   | ARM64, X-Ray, explicit log group, platform env vars, optional DLQ, `addStandardAlarms()`             |
+| [`PlatformHttpApi`](../../docs/constructs/http-api.md)                              | `HttpApi`                          | Access logs, throttling, CORS, custom domain + Route 53, `addLambdaRoute`, `PlatformHttpAuthorizers` |
+| [`PlatformRestApi`](../../docs/constructs/rest-api.md)                              | `RestApi`                          | JSON access logs, X-Ray, env stage, custom domain, validators, API keys, usage plans, WAF            |
+| [`PlatformWebSocketApi`](../../docs/constructs/websocket-api.md)                    | `WebSocketApi`                     | `$connect`/`$disconnect`/`$default` + custom routes, env stage, access logs, optional domain         |
+| [`PlatformTable`](../../docs/constructs/table.md)                                   | `TableV2`                          | On-demand, PITR outside previews, `addGsi`, throttle / system error alarms                           |
+| [`PlatformQueue`](../../docs/constructs/queue.md)                                   | `Queue`                            | SSE, TLS, optional DLQ, age / depth / DLQ alarms                                                     |
+| [`PlatformBucket`](../../docs/constructs/bucket.md)                                 | `Bucket`                           | Private, TLS, encryption, lifecycle helpers, notification helpers                                    |
+| [`PlatformTopic`](../../docs/constructs/topic.md)                                   | `Topic`                            | KMS (account key), TLS policy, Lambda / SQS subscription helpers                                     |
+| [`PlatformEventBus`](../../docs/constructs/event-bus.md)                            | `EventBus`                         | Named bus, optional archive, `grantPutEvents`, `fromPlatform()` for the environment bus              |
+| [`PlatformEventRule`](../../docs/constructs/event-rule.md)                          | `Rule`                             | `eventNames` shorthand, automatic target wiring, DLQ, retries                                        |
+| [`PlatformSchedule`](../../docs/constructs/schedule.md)                             | Scheduler `Schedule`               | `cron()`/`rate()` strings, Lambda / SQS / Step Functions targets, disabled in previews by default    |
+| [`PlatformStateMachine`](../../docs/constructs/state-machine.md)                    | `StateMachine`                     | Tracing, log group with platform retention, ALL logs in previews                                     |
+| [`PlatformDistribution`](../../docs/constructs/distribution.md)                     | `Distribution`                     | Custom domain (us-east-1 cert, A/AAAA aliases), TLS 1.2 2021, HTTP/2+3, access logs                  |
+| [`PlatformMicrovmTokenInjection`](../../docs/constructs/microvm-token-injection.md) | edge functions + table             | Lambda@Edge injects a MicroVM proxy token from a DynamoDB session row                                |
+| [`PlatformStaticSite`](../../docs/constructs/static-site.md)                        | bucket + distribution + deployment | OAC, SPA fallback, security headers, optional API origin                                             |
+| [`PlatformUserPool`](../../docs/constructs/user-pool.md)                            | `UserPool`                         | Strong password policy, optional MFA, hosted UI client helper, lazy default client                   |
+| [`PlatformKey`](../../docs/constructs/key.md)                                       | `Key`                              | Rotation, alias from naming, organisation / principal grants                                         |
+| [`PlatformSecret`](../../docs/constructs/secret.md)                                 | `Secret`                           | Generated or explicit value, ARN published to the SSM contract, `fromPlatform()`                     |
+| [`PlatformParameter`](../../docs/constructs/parameter.md)                           | `StringParameter`                  | Writes under `/platform/services/{service}/...`, automatic tier, `serviceValue()`                    |
+| [`PlatformWebAcl`](../../docs/constructs/web-acl.md)                                | `CfnWebACL`                        | AWS managed rule groups, IP rate limit, REST API association, `forDistribution()`                    |
+| [`PlatformEmailIdentity`](../../docs/constructs/email-identity.md)                  | SES `EmailIdentity`                | Easy DKIM records in the platform zone, MAIL FROM, configuration set, scoped `grantSend`             |
+| [`PlatformCustomResource`](../../docs/constructs/custom-resource.md)                | `CustomResource`                   | Shared provider per handler, typed properties                                                        |
+| [`PlatformMicrovmImage`](../../docs/constructs/microvm-image.md)                    | `CfnMicrovmImage`                  | Build role, code asset, ARM64, hooks, logging, `grantRun`; running MicroVMs stay outside the stack   |
 
 ### Examples
 

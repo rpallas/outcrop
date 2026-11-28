@@ -15,6 +15,8 @@ import { PlatformEmailIdentity } from "../src/constructs/email-identity";
 import { PlatformEventBus } from "../src/constructs/event-bus";
 import { PlatformEventRule } from "../src/constructs/event-rule";
 import { PlatformFunction } from "../src/constructs/function";
+import { PlatformMicrovmImage } from "../src/constructs/microvm-image";
+import { PlatformMicrovmTokenInjection } from "../src/constructs/microvm-token-injection";
 import { PlatformHttpApi, PlatformHttpAuthorizers } from "../src/constructs/http-api";
 import { PlatformKey } from "../src/constructs/key";
 import { PlatformParameter } from "../src/constructs/parameter";
@@ -32,7 +34,7 @@ import { PlatformUserPool } from "../src/constructs/user-pool";
 import { PlatformWebAcl } from "../src/constructs/web-acl";
 import { PlatformWebSocketApi } from "../src/constructs/websocket-api";
 import { PlatformStack, type PlatformStackProps } from "../src/core/platform-stack";
-import { HANDLER_ENTRY, PYTHON_ENTRY, tmpSiteDir } from "./fixtures";
+import { HANDLER_ENTRY, MICROVM_DIRECTORY, PYTHON_ENTRY, tmpSiteDir } from "./fixtures";
 
 /**
  * Exercises every construct in one stack. Used for the snapshot test, the
@@ -222,6 +224,9 @@ export class KitchenSinkStack extends PlatformStack {
     table.grantReadData(report);
     report.addStandardAlarms();
 
+    const editSessions = new PlatformMicrovmTokenInjection(this, "EditSessions");
+    editSessions.grantSessionWrite(handler);
+
     new PlatformDashboard(this, "Dashboard")
       .addHeader(`# ${this.config.service} (${this.envName})`)
       .addMetricRow([
@@ -230,5 +235,21 @@ export class KitchenSinkStack extends PlatformStack {
         { title: "Queue", left: [jobs.metricApproximateNumberOfMessagesVisible()] },
       ]);
     serviceDashboard(this, { name: "service" });
+
+    const previewImage = new PlatformMicrovmImage(this, "PreviewImage", {
+      directory: MICROVM_DIRECTORY,
+      baseImageVersion: "4",
+      hooks: {
+        port: 3000,
+        microvmImageHooks: { ready: "ENABLED" },
+        microvmHooks: {
+          run: "ENABLED",
+          suspend: "ENABLED",
+          resume: "ENABLED",
+          terminate: "ENABLED",
+        },
+      },
+    });
+    previewImage.grantRun(handler);
   }
 }

@@ -58,7 +58,7 @@ The documentation site is published from `docs/` with VitePress (`npm run docs:d
 ## Requirements
 
 - Node.js 22 or later (24 recommended)
-- AWS CDK v2 (`aws-cdk-lib ^2.200`)
+- AWS CDK v2 (`aws-cdk-lib ^2.276`)
 
 ## Licence
 
