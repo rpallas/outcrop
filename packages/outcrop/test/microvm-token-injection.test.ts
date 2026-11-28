@@ -112,11 +112,11 @@ describe("MicroVM session routing", () => {
     expect(result.origin?.custom?.domainName).toBe("vm.example.com");
     expect(result.origin?.custom?.port).toBe(443);
     expect(result.origin?.custom?.protocol).toBe("https");
-    expect(result.headers.host?.[0]?.value).toBe("vm.example.com");
+    expect(result.headers["host"]?.[0]?.value).toBe("vm.example.com");
     expect(result.headers[MicrovmProxyHeader.auth]?.[0]?.value).toBe("proxy-token");
     expect(result.headers[MicrovmProxyHeader.port]?.[0]?.value).toBe("3000");
-    expect(result.headers.upgrade?.[0]?.value).toBe("websocket");
-    expect(result.headers.connection?.[0]?.value).toBe("Upgrade");
+    expect(result.headers["upgrade"]?.[0]?.value).toBe("websocket");
+    expect(result.headers["connection"]?.[0]?.value).toBe("Upgrade");
   });
 
   it("refuses a missing, expired or invalid session without calling the placeholder", async () => {
