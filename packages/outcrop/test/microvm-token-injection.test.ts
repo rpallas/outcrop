@@ -1,182 +1,173 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
-import { Stack } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import type {
-  CloudFrontRequest,
-  CloudFrontRequestEvent,
-  CloudFrontResultResponse,
-} from "aws-lambda";
 import { Role, ServicePrincipal } from "aws-cdk-lib/aws-iam";
 import { PlatformDistribution } from "../src/constructs/distribution";
+import { microvmRouterSource } from "../src/constructs/microvm-router-code";
 import {
-  MicrovmProxyHeader,
-  MicrovmSessionAttribute,
+  EDIT_SESSION_WAIT_MARKER,
+  microvmRouteKey,
+  microvmRouteValue,
+  microvmTokenKey,
   normalizeViewerHost,
   PlatformMicrovmTokenInjection,
 } from "../src/constructs/microvm-token-injection";
-import {
-  applyMicrovmSession,
-  captureViewerHost,
-  routeMicrovmOriginRequest,
-} from "../src/constructs/microvm-session";
-import { sessionFromAttributes } from "../src/constructs/microvm-token-origin";
 import { PlatformStack } from "../src/core/platform-stack";
 import { testApp } from "./fixtures";
 
-const isResponse = (
-  result: CloudFrontRequest | CloudFrontResultResponse | null | undefined,
-): result is CloudFrontResultResponse =>
-  result != null && "status" in result && !("clientIp" in result);
+interface FunctionHeader {
+  value: string;
+}
 
-const customRequest = (headers: CloudFrontRequest["headers"] = {}): CloudFrontRequest => ({
-  clientIp: "203.0.113.10",
-  method: "GET",
-  uri: "/",
-  querystring: "",
-  headers: {
-    host: [{ key: "Host", value: "placeholder.example.com" }],
-    upgrade: [{ key: "Upgrade", value: "websocket" }],
-    connection: [{ key: "Connection", value: "Upgrade" }],
-    ...headers,
-  },
-  origin: {
-    custom: {
-      domainName: "placeholder.example.com",
-      port: 443,
-      protocol: "https",
-      path: "",
-      sslProtocols: ["TLSv1.2"],
-      readTimeout: 60,
-      keepaliveTimeout: 60,
-      customHeaders: {},
-    },
-  },
-});
+interface FunctionRequest {
+  headers: Record<string, FunctionHeader | undefined>;
+  uri: string;
+  method: string;
+}
 
-const originEvent = (request: CloudFrontRequest): CloudFrontRequestEvent => ({
-  Records: [
-    {
-      cf: {
-        config: {
-          distributionDomainName: "d111111abcdef8.example.com",
-          distributionId: "EDFDVBD6EXAMPLE",
-          eventType: "origin-request",
-          requestId: "request-1",
-        },
-        request,
+interface OriginUpdate {
+  domainName: string;
+  hostHeader?: string;
+  customHeaders?: Record<string, string>;
+}
+
+interface FunctionResult {
+  statusCode?: number;
+  body?: string;
+  headers?: Record<string, FunctionHeader>;
+}
+
+const loadRouter = async (
+  values: Record<string, string>,
+): Promise<{
+  handler: (event: { request: FunctionRequest }) => Promise<FunctionRequest | FunctionResult>;
+  origins: OriginUpdate[];
+}> => {
+  const origins: OriginUpdate[] = [];
+  const cf = {
+    kvs: () => ({
+      get: (key: string): Promise<string> => {
+        const value = values[key];
+        if (value === undefined) return Promise.reject(new Error("missing"));
+        return Promise.resolve(value);
       },
+    }),
+    updateRequestOrigin: (update: OriginUpdate): void => {
+      origins.push(update);
     },
-  ],
-});
-
-const sessionRequest = (): CloudFrontRequest =>
-  customRequest({
-    [MicrovmProxyHeader.viewerHost]: [{ key: "X-Viewer-Host", value: "slug.edit.example.com" }],
-  });
-
-const findFiles = (dir: string, name: string): string[] => {
-  const found: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry);
-    if (statSync(full).isDirectory()) found.push(...findFiles(full, name));
-    else if (entry === name) found.push(full);
-  }
-  return found;
+  };
+  type RouterHandler = (event: {
+    request: FunctionRequest;
+  }) => Promise<FunctionRequest | FunctionResult>;
+  type AsyncLoader = new (...args: string[]) => (standIn: typeof cf) => Promise<RouterHandler>;
+  const AsyncFunction = Object.getPrototypeOf(async function () {
+    await Promise.resolve();
+  }).constructor as AsyncLoader;
+  const load = new AsyncFunction(
+    "cf",
+    `${microvmRouterSource().replace("import cf from 'cloudfront';", "")}\nreturn handler;`,
+  );
+  return { handler: await load(cf), origins };
 };
 
-describe("MicroVM session routing", () => {
-  it("normalises the viewer host and overwrites a client-supplied lookup header", () => {
-    expect(normalizeViewerHost("Slug.Edit.Example.com:443")).toBe("slug.edit.example.com");
-    expect(normalizeViewerHost("slug.edit.example.com.")).toBe("slug.edit.example.com");
+const request = (headers: Record<string, string> = {}): FunctionRequest => ({
+  method: "GET",
+  uri: "/",
+  headers: {
+    host: { value: "Slug.Edit.Example.com:443" },
+    upgrade: { value: "websocket" },
+    "x-aws-proxy-auth": { value: "spoofed" },
+    "x-aws-proxy-port": { value: "1" },
+    ...Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, { value }])),
+  },
+});
+
+const isResponse = (result: FunctionRequest | FunctionResult): result is FunctionResult =>
+  "statusCode" in result;
+
+describe("MicroVM router function", () => {
+  const host = "slug.edit.example.com";
+  const route = microvmRouteValue({
+    domain: "https://vm.example.com",
+    expiresAt: 4_000_000_000,
+  });
+
+  it("normalises the viewer host used as the key", () => {
+    expect(normalizeViewerHost("Slug.Edit.Example.com:443")).toBe(host);
     expect(normalizeViewerHost("..example.com")).toBeUndefined();
-    expect(normalizeViewerHost("https://slug.edit.example.com")).toBeUndefined();
-
-    const request = captureViewerHost(
-      customRequest({
-        host: [{ key: "Host", value: "Slug.Edit.Example.com" }],
-        [MicrovmProxyHeader.viewerHost]: [{ key: "X-Viewer-Host", value: "other.example.com" }],
-      }),
-    );
-    expect(request.headers[MicrovmProxyHeader.viewerHost]?.[0]?.value).toBe(
-      "slug.edit.example.com",
-    );
+    expect(microvmRouteKey("Slug.Edit.Example.com:443")).toBe(`${host}#route`);
+    expect(microvmTokenKey(host)).toBe(`${host}#token`);
   });
 
-  it("rewrites a valid session and preserves upgrade headers", () => {
-    const result = applyMicrovmSession(customRequest(), {
-      endpoint: "https://vm.example.com",
-      token: " proxy-token ",
+  it("selects the origin from the route key and the token from the second key", async () => {
+    const router = await loadRouter({
+      [microvmRouteKey(host)]: JSON.stringify({
+        domain: "https://vm.example.com",
+        port: "3000",
+        expiresAt: 4_000_000_000,
+        token: "ignored-route-token",
+      }),
+      [microvmTokenKey(host)]: "stored-token",
     });
-    if (isResponse(result)) throw new Error("expected a rewritten request");
-    expect(result.origin?.custom?.domainName).toBe("vm.example.com");
-    expect(result.origin?.custom?.port).toBe(443);
-    expect(result.origin?.custom?.protocol).toBe("https");
-    expect(result.headers["host"]?.[0]?.value).toBe("vm.example.com");
-    expect(result.headers[MicrovmProxyHeader.auth]?.[0]?.value).toBe("proxy-token");
-    expect(result.headers[MicrovmProxyHeader.port]?.[0]?.value).toBe("3000");
-    expect(result.headers["upgrade"]?.[0]?.value).toBe("websocket");
-    expect(result.headers["connection"]?.[0]?.value).toBe("Upgrade");
+    const result = await router.handler({ request: request() });
+    if (isResponse(result)) throw new Error("expected the request to continue");
+    expect(router.origins).toEqual([
+      {
+        domainName: "vm.example.com",
+        hostHeader: "vm.example.com",
+        customHeaders: {
+          "x-aws-proxy-auth": "stored-token",
+          "x-aws-proxy-port": "3000",
+        },
+      },
+    ]);
+    expect(result.headers["x-aws-proxy-auth"]).toBeUndefined();
+    expect(result.headers["x-aws-proxy-port"]).toBeUndefined();
+    expect(result.headers["upgrade"]?.value).toBe("websocket");
+    expect(route).not.toContain("stored-token");
   });
 
-  it("refuses a missing, expired or invalid session without calling the placeholder", async () => {
-    const missingHost = await routeMicrovmOriginRequest(originEvent(customRequest()), () =>
-      Promise.reject(new Error("lookup should not run")),
-    );
-    if (!isResponse(missingHost)) throw new Error("expected a response");
-    expect(missingHost.status).toBe("400");
+  it("returns the waiting page when a key is missing or the route has expired", async () => {
+    const missing = await loadRouter({});
+    const missingResult = await missing.handler({ request: request() });
+    if (!isResponse(missingResult)) throw new Error("expected a response");
+    expect(missingResult.statusCode).toBe(200);
+    expect(missingResult.body).toContain(EDIT_SESSION_WAIT_MARKER);
+    expect(missingResult.body).toContain("90000");
+    expect(missingResult.body).not.toContain("spoofed");
+    expect(missing.origins).toEqual([]);
 
-    const missing = await routeMicrovmOriginRequest(originEvent(sessionRequest()), () =>
-      Promise.resolve(undefined),
-    );
-    if (!isResponse(missing)) throw new Error("expected a response");
-    expect(missing.status).toBe("404");
-
-    const expired = await routeMicrovmOriginRequest(
-      originEvent(sessionRequest()),
-      () => Promise.resolve({ endpoint: "vm.example.com", token: "proxy-token", expiresAt: 10 }),
-      () => 10,
-    );
-    if (!isResponse(expired)) throw new Error("expected a response");
-    expect(expired.status).toBe("401");
-    expect(expired.body).not.toContain("proxy-token");
-
-    const withPath = await routeMicrovmOriginRequest(originEvent(sessionRequest()), () =>
-      Promise.resolve({
-        endpoint: "https://vm.example.com/app",
-        token: "proxy-token",
+    const expired = await loadRouter({
+      [microvmRouteKey(host)]: microvmRouteValue({
+        domain: "vm.example.com",
+        expiresAt: 10,
       }),
-    );
-    if (!isResponse(withPath)) throw new Error("expected a response");
-    expect(withPath.status).toBe("502");
-    expect(sessionRequest().origin?.custom?.domainName).toBe("placeholder.example.com");
-  });
-
-  it("reads the DynamoDB item attributes the dashboard writes", () => {
-    expect(sessionFromAttributes(undefined)).toBeUndefined();
-    expect(
-      sessionFromAttributes({
-        [MicrovmSessionAttribute.endpoint]: { S: "vm.example.com" },
-        [MicrovmSessionAttribute.token]: { S: "proxy-token" },
-        [MicrovmSessionAttribute.port]: { S: "3000" },
-        [MicrovmSessionAttribute.expiresAt]: { N: "1730000000" },
-      }),
-    ).toEqual({
-      endpoint: "vm.example.com",
-      token: "proxy-token",
-      port: "3000",
-      expiresAt: 1_730_000_000,
+      [microvmTokenKey(host)]: "stored-token",
     });
-    expect(
-      sessionFromAttributes({
-        [MicrovmSessionAttribute.endpoint]: { S: "vm.example.com" },
+    const expiredResult = await expired.handler({ request: request() });
+    if (!isResponse(expiredResult)) throw new Error("expected a response");
+    expect(expiredResult.statusCode).toBe(200);
+    expect(expiredResult.body).toContain(EDIT_SESSION_WAIT_MARKER);
+    expect(expiredResult.body).not.toContain("stored-token");
+  });
+
+  it("refuses an invalid route without using a client-supplied proxy header", async () => {
+    const router = await loadRouter({
+      [microvmRouteKey(host)]: JSON.stringify({
+        domain: "https://vm.example.com/app",
+        expiresAt: 4_000_000_000,
       }),
-    ).toBeUndefined();
+      [microvmTokenKey(host)]: "stored-token",
+    });
+    const result = await router.handler({ request: request() });
+    if (!isResponse(result)) throw new Error("expected a response");
+    expect(result.statusCode).toBe(502);
+    expect(result.body).not.toContain("stored-token");
+    expect(result.body).not.toContain("spoofed");
+    expect(router.origins).toEqual([]);
   });
 });
 
 describe("PlatformMicrovmTokenInjection", () => {
-  it("creates a session table, us-east-1 edge functions and a CloudFront behaviour", () => {
+  it("publishes one function, a key value store, and no Lambda@Edge", () => {
     const app = testApp();
     const stack = new PlatformStack(app, "Service");
     const injection = new PlatformMicrovmTokenInjection(stack, "EditSessions");
@@ -194,23 +185,15 @@ describe("PlatformMicrovmTokenInjection", () => {
     const template = Template.fromJSON(
       assembly.getStackByName(stack.stackName).template as Record<string, unknown>,
     );
-    template.hasResourceProperties("AWS::DynamoDB::GlobalTable", {
-      TableName: "orders-edit-sessions",
-      TimeToLiveSpecification: { AttributeName: "expiresAt", Enabled: true },
-      KeySchema: [{ AttributeName: "hostname", KeyType: "HASH" }],
+    template.hasResourceProperties("AWS::CloudFront::KeyValueStore", {
+      Name: "orders-edit-sessions",
     });
-    template.hasResourceProperties("AWS::IAM::Policy", {
-      PolicyDocument: {
-        Statement: Match.arrayWith([
-          Match.objectLike({
-            Action: Match.arrayWith([
-              "dynamodb:PutItem",
-              "dynamodb:UpdateItem",
-              "dynamodb:DeleteItem",
-            ]),
-          }),
-        ]),
-      },
+    template.hasResourceProperties("AWS::CloudFront::Function", {
+      Name: "orders-edit-sessions-router",
+      FunctionConfig: Match.objectLike({
+        Runtime: "cloudfront-js-2.0",
+        KeyValueStoreAssociations: Match.anyValue(),
+      }),
     });
     template.hasResourceProperties("AWS::CloudFront::Distribution", {
       DistributionConfig: Match.objectLike({
@@ -220,10 +203,8 @@ describe("PlatformMicrovmTokenInjection", () => {
           OriginRequestPolicyId: "b689b0a8-53d0-40ab-baf2-68738e2966ac",
           ViewerProtocolPolicy: "redirect-to-https",
           AllowedMethods: ["GET", "HEAD", "OPTIONS", "PUT", "PATCH", "POST", "DELETE"],
-          LambdaFunctionAssociations: Match.arrayWith([
-            Match.objectLike({ EventType: "viewer-request" }),
-            Match.objectLike({ EventType: "origin-request" }),
-          ]),
+          FunctionAssociations: [Match.objectLike({ EventType: "viewer-request" })],
+          LambdaFunctionAssociations: Match.absent(),
         }),
         Origins: [
           Match.objectLike({
@@ -233,61 +214,27 @@ describe("PlatformMicrovmTokenInjection", () => {
         ],
       }),
     });
-    expect(template.findResources("AWS::CloudFront::KeyValueStore")).toEqual({});
-
-    const edge = app.node.children.find(
-      (child): child is Stack => Stack.isStack(child) && child.region === "us-east-1",
-    );
-    if (!edge) throw new Error("expected a us-east-1 edge stack");
-    const edgeTemplate = Template.fromJSON(
-      assembly.getStackByName(edge.stackName).template as Record<string, unknown>,
-    );
-    edgeTemplate.resourceCountIs("AWS::Lambda::Function", 2);
-    edgeTemplate.hasResourceProperties("AWS::Lambda::Function", {
-      FunctionName: "orders-edit-sessions-viewer",
-      Runtime: "nodejs24.x",
-      Architectures: ["x86_64"],
-      MemorySize: 128,
-      Timeout: 3,
-      Handler: "index.handler",
-      Environment: Match.absent(),
-    });
-    edgeTemplate.hasResourceProperties("AWS::Lambda::Function", {
-      FunctionName: "orders-edit-sessions-origin",
-      Runtime: "nodejs24.x",
-      Architectures: ["x86_64"],
-      MemorySize: 256,
-      Timeout: 10,
-      Handler: "index.handler",
-      Environment: Match.absent(),
-    });
-    edgeTemplate.hasResourceProperties("AWS::IAM::Policy", {
+    template.hasResourceProperties("AWS::IAM::Policy", {
       PolicyDocument: {
         Statement: Match.arrayWith([
           Match.objectLike({
-            Action: "dynamodb:GetItem",
+            Action: [
+              "cloudfront-keyvaluestore:DescribeKeyValueStore",
+              "cloudfront-keyvaluestore:PutKey",
+              "cloudfront-keyvaluestore:DeleteKey",
+              "cloudfront-keyvaluestore:UpdateKeys",
+            ],
           }),
         ]),
       },
     });
-    const edgeJson = JSON.stringify(edgeTemplate.toJSON());
-    expect(edgeJson).toContain("table/orders-edit-sessions");
-    expect(edgeJson).not.toContain("Fn::ImportValue");
-    edgeTemplate.hasResourceProperties("AWS::IAM::Role", {
-      AssumeRolePolicyDocument: {
-        Statement: Match.arrayWith([
-          Match.objectLike({
-            Principal: { Service: "edgelambda.amazonaws.com" },
-          }),
-        ]),
-      },
-    });
+    expect(template.findResources("AWS::DynamoDB::GlobalTable")).toEqual({});
+    expect(template.findResources("AWS::Lambda::Function")).toEqual({});
 
-    const configs = findFiles(assembly.directory, "session-config.json").map((file) =>
-      readFileSync(file, "utf8"),
-    );
-    expect(configs).toContain(
-      JSON.stringify({ tableName: "orders-edit-sessions", region: "eu-west-1" }),
-    );
+    const synthesized = JSON.stringify(assembly.getStackByName(stack.stackName).template);
+    expect(synthesized).not.toContain("edgelambda.amazonaws.com");
+    expect(synthesized).toContain("updateRequestOrigin");
+    expect(synthesized).toContain("#route");
+    expect(synthesized).toContain("#token");
   });
 });

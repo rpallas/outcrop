@@ -2,37 +2,28 @@
 
 CloudFront behaviour that sends `<slug>.edit.<base>` to that product's MicroVM and adds the proxy token the browser cannot set.
 
-Lambda@Edge origin-request reads a DynamoDB row for the viewer host, selects that MicroVM endpoint as the origin, and sets `X-aws-proxy-auth` and `X-aws-proxy-port` (default `3000`). `ed-wti.2` measured this shape: origin request policy `AllViewerExceptHostHeader`, cache policy `CachingDisabled`, about 52 ms added on a warm GET, hot reload in about a second.
+A viewer-request CloudFront Function reads a CloudFront KeyValueStore and selects the MicroVM with `updateRequestOrigin`. The origin request policy stays `AllViewerExceptHostHeader` and caching stays disabled, which is the shape measured for hot reload. The function runs on every request, including a dev server's hot-reload socket. There is no Lambda@Edge function.
 
-## Why DynamoDB
+## Keys
 
-Each product has its own MicroVM endpoint, so the function has to change the origin. A CloudFront Function cannot change the origin, and a KeyValueStore is only read by a Function, so that pair does not fit. Lambda@Edge origin-request can call DynamoDB. A consistent `GetItem` shows a token refresh on the next request. The table lives in the stack region. The dashboard writes it with `grantSessionWrite`.
+The store has no expiry and a 1 KB limit on each value. A measured proxy token was 836 characters, so the token is its own key and the address is another. The viewer host is normalised by `normalizeViewerHost`: lowercase, no port, no trailing dot.
 
-Lambda@Edge has no environment variables and runs in `us-east-1` on x86_64, so this does not use `PlatformFunction`. The table name and region are concrete platform names and are written into the deployment package at synth. Bootstrap `us-east-1` before deploying.
+| Key            | Value                                                                       |
+| -------------- | --------------------------------------------------------------------------- |
+| `<host>#route` | JSON from `microvmRouteValue`: `domain`, `port`, `expiresAt` (unix seconds) |
+| `<host>#token` | The raw `X-aws-proxy-auth` value                                            |
 
-`AllViewerExceptHostHeader` replaces the viewer `Host` with the origin domain before origin-request. A small viewer-request function copies the viewer host to `X-Viewer-Host` first, overwriting any client-supplied value. The viewer bundle does not include the AWS SDK, so it stays under the 1 MB viewer-request limit.
+`microvmRouteKey` and `microvmTokenKey` build those keys. The construct does not mint tokens. Write both as soon as the address and token exist, replace them before the token expires, and delete both when the session ends. A client-supplied `X-aws-proxy-auth` or `X-aws-proxy-port` is removed before the function sets the stored values.
 
-## Session item
+A missing key and an expired `expiresAt` both return a waiting page. The function cannot tell a key that has not reached this edge yet from a session that does not exist. The page retries for 90 seconds, and it loads the app only after three responses in a row are no longer the waiting page. An invalid route is a 502 and does not call the placeholder origin.
 
-Partition key `hostname`: the viewer host, lowercase, no port, no trailing dot (`normalizeViewerHost`).
-
-| Attribute   | Type | Purpose                                                                 |
-| ----------- | ---- | ----------------------------------------------------------------------- |
-| `hostname`  | S    | Partition key                                                           |
-| `endpoint`  | S    | MicroVM proxy hostname, or an `https://` URL with that host and no path |
-| `token`     | S    | `X-aws-proxy-auth`                                                      |
-| `port`      | S    | `X-aws-proxy-port`. Omit for `3000`                                     |
-| `expiresAt` | N    | Unix seconds. TTL, and the function refuses the row at this time        |
-
-The construct does not mint tokens. Put or update the row before the viewer connects, and write a new `token` and `expiresAt` before the 60-minute proxy token expires. Delete the row when the session ends. There is no in-memory cache, so the next request sees the write.
-
-A missing row is a 404. An expired row is a 401. The placeholder origin is not called in either case. WebSocket `Upgrade` and `Connection` headers are left as the viewer sent them. The behaviour allows every HTTP method so the dev server's routes work, and caching is disabled so the hot-reload socket is not cached.
+`grantSessionWrite` allows `DescribeKeyValueStore`, `PutKey`, `DeleteKey` and `UpdateKeys` on the store. `UpdateKeys` writes both keys against one etag.
 
 ## Example
 
 ```ts
 const sessions = new PlatformMicrovmTokenInjection(this, "EditSessions");
-sessions.grantSessionWrite(dashboardRole);
+sessions.grantSessionWrite(sessionWriter);
 
 new PlatformDistribution(this, "Edit", {
   defaultBehavior: sessions.defaultBehavior(),
@@ -41,4 +32,4 @@ new PlatformDistribution(this, "Edit", {
 });
 ```
 
-Running MicroVMs are not CloudFormation resources. This construct only builds the distribution behaviour and the lookup table.
+Running MicroVMs are not CloudFormation resources. This construct only builds the distribution behaviour and the key value store.
