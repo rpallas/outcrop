@@ -1,5 +1,11 @@
 # @rpallas/outcrop
 
+## 2.0.0
+
+### Major Changes
+
+- [#12](https://github.com/rpallas/outcrop/pull/12) [`a63d022`](https://github.com/rpallas/outcrop/commit/a63d0225c5555729026ff8fc844066a5a5f70533) Thanks [@rpallas](https://github.com/rpallas)! - PlatformMicrovmTokenInjection routes an edit session with one CloudFront Function and a KeyValueStore instead of Lambda@Edge and DynamoDB. The route is two keys, `<host>#route` and `<host>#token`. `table`, `viewerFunction` and `originFunction` are removed; `store`, `router` and a key-value `grantSessionWrite` replace them. See ADR 0006.
+
 ## 1.2.0
 
 ### Minor Changes
