@@ -1,5 +1,12 @@
 # @rpallas/outcrop-account
 
+## 2.0.0
+
+### Patch Changes
+
+- Updated dependencies [[`a63d022`](https://github.com/rpallas/outcrop/commit/a63d0225c5555729026ff8fc844066a5a5f70533)]:
+  - @rpallas/outcrop@2.0.0
+
 ## 1.2.0
 
 ### Patch Changes
