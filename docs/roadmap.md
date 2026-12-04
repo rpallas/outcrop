@@ -11,7 +11,7 @@ The library is Lambda-first by design ([ADR 0001](adr/0001-monorepo-and-packagin
 - Preview sweeper workflow that destroys previews older than a configurable age when PR close events were missed.
 - Generated dashboards per service published to a `docs`-style landing page in CloudWatch.
 - `PlatformMicrovmImage`: a long-lived Lambda MicroVM image (build role, code asset, ARM64 by default, lifecycle hooks, logging). CloudFormation does not wait for the asynchronous build; callers poll `GetMicrovmImage`. Running, suspending and terminating MicroVMs stays outside CloudFormation, through `grantRun`. This does not change the Lambda-first model.
-- MicroVM edit previews: `PlatformMicrovmTokenInjection` adds a Lambda@Edge origin-request function that reads a DynamoDB session row and injects the MicroVM proxy token. Running MicroVMs stay outside CloudFormation.
+- MicroVM edit previews: `PlatformMicrovmTokenInjection` adds a viewer-request CloudFront Function that reads a KeyValueStore and injects the MicroVM proxy token. Running MicroVMs stay outside CloudFormation. See [ADR 0006](adr/0006-microvm-edge-router.md).
 
 ## Deferred
 

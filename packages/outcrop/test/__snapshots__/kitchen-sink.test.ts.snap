@@ -2462,78 +2462,6 @@ def sort_filter_rules(json_obj):
       },
       "Type": "AWS::IAM::Policy",
     },
-    "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A": {
-      "DependsOn": [
-        "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825",
-      ],
-      "Properties": {
-        "Code": {
-          "S3Bucket": "cdk-hnb659fds-assets-111111111111-eu-west-1",
-          "S3Key": "<ASSET_HASH>.zip",
-        },
-        "Handler": "__entrypoint__.handler",
-        "MemorySize": 128,
-        "Role": {
-          "Fn::GetAtt": [
-            "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825",
-            "Arn",
-          ],
-        },
-        "Runtime": "nodejs24.x",
-        "Timeout": 900,
-      },
-      "Type": "AWS::Lambda::Function",
-    },
-    "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "lambda.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "ManagedPolicyArns": [
-          {
-            "Fn::Sub": "arn:\${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
-          },
-        ],
-        "Policies": [
-          {
-            "PolicyDocument": {
-              "Statement": [
-                {
-                  "Action": [
-                    "ssm:GetParameter",
-                  ],
-                  "Effect": "Allow",
-                  "Resource": {
-                    "Fn::Join": [
-                      "",
-                      [
-                        "arn:",
-                        {
-                          "Ref": "AWS::Partition",
-                        },
-                        ":ssm:us-east-1:111111111111:parameter/cdk/EdgeFunctionArn/*",
-                      ],
-                    ],
-                  },
-                },
-              ],
-              "Version": "2012-10-17",
-            },
-            "PolicyName": "Inline",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Role",
-    },
     "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
       "DependsOn": [
         "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
@@ -2912,95 +2840,170 @@ def sort_filter_rules(json_obj):
       "Type": "AWS::CloudWatch::Alarm",
     },
     "EditSessionsD9FDF6CF": {
-      "DeletionPolicy": "Delete",
       "Properties": {
-        "AttributeDefinitions": [
+        "Comment": "Edit session routes. Delete the keys when a session ends; the store has no expiry.",
+        "Name": "orders-edit-sessions",
+        "Tags": [
           {
-            "AttributeName": "hostname",
-            "AttributeType": "S",
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
           },
         ],
-        "BillingMode": "PAY_PER_REQUEST",
-        "KeySchema": [
-          {
-            "AttributeName": "hostname",
-            "KeyType": "HASH",
-          },
-        ],
-        "Replicas": [
-          {
-            "DeletionProtectionEnabled": false,
-            "PointInTimeRecoverySpecification": {
-              "PointInTimeRecoveryEnabled": true,
+      },
+      "Type": "AWS::CloudFront::KeyValueStore",
+    },
+    "EditSessionsRouter5FC5C3BD": {
+      "Properties": {
+        "AutoPublish": true,
+        "FunctionCode": "import cf from 'cloudfront';
+const kvs = cf.kvs();
+const ROUTE_SUFFIX = "#route";
+const TOKEN_SUFFIX = "#token";
+const PAGE = "<!doctype html><meta charset=utf-8><title>Opening edit session</title><p id=m>Opening the edit session…</p><script>var t=Date.now(),n=0;function say(x){document.getElementById(\\"m\\").textContent=x}function tick(){if(Date.now()-t>90000){say(\\"The edit session did not become reachable. Start it again.\\");return}fetch(location.href,{cache:\\"no-store\\",redirect:\\"manual\\"}).then(function(r){if(r.type===\\"opaqueredirect\\"){n++;return}if(r.status<200||r.status>=400){n=0;return}return r.text().then(function(b){n=b.indexOf(\\"microvm-session-wait\\")<0?n+1:0})}).catch(function(){n=0}).then(function(){if(n>=3)location.reload();else setTimeout(tick,1000)})}tick();</script><!-- microvm-session-wait -->";
+
+function hostName(value) {
+  if (!value) return '';
+  var withoutPort = String(value).replace(/:\\d+$/, '');
+  var host = withoutPort.trim().replace(/\\.$/, '').toLowerCase();
+  if (!host || !/^[a-z0-9.-]+$/.test(host)) return '';
+  if (host.charAt(0) === '.' || host.charAt(host.length - 1) === '.' || host.indexOf('..') >= 0) return '';
+  return host;
+}
+
+function originHost(value) {
+  var raw = String(value || '').trim();
+  if (!raw) return '';
+  var lower = raw.toLowerCase();
+  if (lower.indexOf('http://') === 0) return '';
+  if (lower.indexOf('https://') === 0) raw = raw.slice('https://'.length);
+  if (!raw || raw.indexOf('@') >= 0 || raw.indexOf('/') >= 0 || raw.indexOf('?') >= 0 || raw.indexOf('#') >= 0) return '';
+  return hostName(raw);
+}
+
+function text(status, description, body) {
+  return {
+    statusCode: status,
+    statusDescription: description,
+    headers: {
+      'content-type': { value: 'text/plain; charset=utf-8' },
+      'cache-control': { value: 'no-store' },
+    },
+    body: body,
+  };
+}
+
+function waiting() {
+  return {
+    statusCode: 200,
+    statusDescription: 'OK',
+    headers: {
+      'content-type': { value: 'text/html; charset=utf-8' },
+      'cache-control': { value: 'no-store' },
+    },
+    body: PAGE,
+  };
+}
+
+async function read(key) {
+  try {
+    return await kvs.get(key);
+  } catch (error) {
+    return '';
+  }
+}
+
+async function handler(event) {
+  var request = event.request;
+  var header = request.headers.host;
+  var host = hostName(header && header.value);
+  if (!host) return text(400, 'Bad Request', 'Missing viewer host');
+  var routeRaw = await read(host + ROUTE_SUFFIX);
+  var token = await read(host + TOKEN_SUFFIX);
+  if (!routeRaw || !token) return waiting();
+  var route;
+  try {
+    route = JSON.parse(routeRaw);
+  } catch (error) {
+    return text(502, 'Bad Gateway', 'Edit session route is invalid');
+  }
+  if (!route || typeof route.domain !== 'string' || typeof route.expiresAt !== 'number') {
+    return text(502, 'Bad Gateway', 'Edit session route is invalid');
+  }
+  if (route.expiresAt <= Math.floor(Date.now() / 1000)) return waiting();
+  var domain = originHost(route.domain);
+  if (!domain) return text(502, 'Bad Gateway', 'Session endpoint is invalid');
+  var port = route.port === undefined || route.port === '' ? '3000' : String(route.port);
+  if (!/^[1-9]\\d{0,4}$/.test(port) || Number(port) > 65535) {
+    return text(502, 'Bad Gateway', 'Session port is invalid');
+  }
+  delete request.headers['x-aws-proxy-auth'];
+  delete request.headers['x-aws-proxy-port'];
+  cf.updateRequestOrigin({
+    domainName: domain,
+    hostHeader: domain,
+    customHeaders: {
+      'x-aws-proxy-auth': token,
+      'x-aws-proxy-port': port,
+    },
+  });
+  return request;
+}
+",
+        "FunctionConfig": {
+          "Comment": "Selects the MicroVM for an edit session and injects the proxy token.",
+          "KeyValueStoreAssociations": [
+            {
+              "KeyValueStoreARN": {
+                "Fn::GetAtt": [
+                  "EditSessionsD9FDF6CF",
+                  "Arn",
+                ],
+              },
             },
-            "Region": "eu-west-1",
-            "Tags": [
-              {
-                "Key": "platform:env",
-                "Value": "dev",
-              },
-              {
-                "Key": "platform:managed-by",
-                "Value": "outcrop",
-              },
-              {
-                "Key": "platform:project",
-                "Value": "Example Platform",
-              },
-              {
-                "Key": "platform:repository",
-                "Value": "example-org/orders",
-              },
-              {
-                "Key": "platform:service",
-                "Value": "orders",
-              },
-            ],
+          ],
+          "Runtime": "cloudfront-js-2.0",
+        },
+        "Name": "orders-edit-sessions-router",
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
           },
         ],
-        "SSESpecification": {
-          "SSEEnabled": false,
-        },
-        "TableName": "orders-edit-sessions",
-        "TimeToLiveSpecification": {
-          "AttributeName": "expiresAt",
-          "Enabled": true,
-        },
       },
-      "Type": "AWS::DynamoDB::GlobalTable",
-      "UpdateReplacePolicy": "Delete",
-    },
-    "EditSessionsOriginRequestArnReader3188559C": {
-      "DeletionPolicy": "Delete",
-      "Properties": {
-        "ParameterName": "/cdk/EdgeFunctionArn/eu-west-1/KitchenSink/EditSessions/OriginRequest",
-        "RefreshToken": "OriginRequestCurrentVersionD6F77E9F578a37d6c70f5b72fdfcc85d8a4ecaef",
-        "Region": "us-east-1",
-        "ServiceToken": {
-          "Fn::GetAtt": [
-            "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A",
-            "Arn",
-          ],
-        },
-      },
-      "Type": "Custom::CrossRegionStringParameterReader",
-      "UpdateReplacePolicy": "Delete",
-    },
-    "EditSessionsViewerHostArnReaderCF72F041": {
-      "DeletionPolicy": "Delete",
-      "Properties": {
-        "ParameterName": "/cdk/EdgeFunctionArn/eu-west-1/KitchenSink/EditSessions/ViewerHost",
-        "RefreshToken": "ViewerHostCurrentVersion5BEF4F166c43f7341e9266586726f1f033968e8a",
-        "Region": "us-east-1",
-        "ServiceToken": {
-          "Fn::GetAtt": [
-            "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A",
-            "Arn",
-          ],
-        },
-      },
-      "Type": "Custom::CrossRegionStringParameterReader",
-      "UpdateReplacePolicy": "Delete",
+      "Type": "AWS::CloudFront::Function",
     },
     "FirewallAssociation10031DE0F": {
       "Properties": {
@@ -3672,11 +3675,10 @@ def sort_filter_rules(json_obj):
             },
             {
               "Action": [
-                "dynamodb:BatchWriteItem",
-                "dynamodb:PutItem",
-                "dynamodb:UpdateItem",
-                "dynamodb:DeleteItem",
-                "dynamodb:DescribeTable",
+                "cloudfront-keyvaluestore:DescribeKeyValueStore",
+                "cloudfront-keyvaluestore:PutKey",
+                "cloudfront-keyvaluestore:DeleteKey",
+                "cloudfront-keyvaluestore:UpdateKeys",
               ],
               "Effect": "Allow",
               "Resource": {
@@ -8513,39 +8515,7 @@ def sort_filter_rules(json_obj):
                   "QueueName",
                 ],
               },
-              "",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":0,"y":163,"properties":{"view":"timeSeries","title":"Table edit-sessions: capacity","region":"",
-              {
-                "Ref": "AWS::Region",
-              },
-              "","metrics":[["AWS/DynamoDB","ConsumedReadCapacityUnits","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","ConsumedWriteCapacityUnits","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":8,"y":163,"properties":{"view":"timeSeries","title":"Table edit-sessions: throttles","region":"",
-              {
-                "Ref": "AWS::Region",
-              },
-              "","metrics":[["AWS/DynamoDB","ReadThrottleEvents","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","WriteThrottleEvents","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":163,"properties":{"view":"timeSeries","title":"Table edit-sessions: errors","region":"",
-              {
-                "Ref": "AWS::Region",
-              },
-              "","metrics":[["AWS/DynamoDB","UserErrors",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","ConditionalCheckFailedRequests","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":169,"properties":{"title":"Alarms","alarms":["",
+              "",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":163,"properties":{"title":"Alarms","alarms":["",
               {
                 "Fn::GetAtt": [
                   "OrdersThrottlesAlarm7519FA31",
@@ -13051,78 +13021,6 @@ def sort_filter_rules(json_obj):
       },
       "Type": "AWS::IAM::Policy",
     },
-    "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A": {
-      "DependsOn": [
-        "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825",
-      ],
-      "Properties": {
-        "Code": {
-          "S3Bucket": "cdk-hnb659fds-assets-111111111111-eu-west-1",
-          "S3Key": "<ASSET_HASH>.zip",
-        },
-        "Handler": "__entrypoint__.handler",
-        "MemorySize": 128,
-        "Role": {
-          "Fn::GetAtt": [
-            "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825",
-            "Arn",
-          ],
-        },
-        "Runtime": "nodejs24.x",
-        "Timeout": 900,
-      },
-      "Type": "AWS::Lambda::Function",
-    },
-    "CustomCrossRegionStringParameterReaderCustomResourceProviderRole71CD6825": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "lambda.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "ManagedPolicyArns": [
-          {
-            "Fn::Sub": "arn:\${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
-          },
-        ],
-        "Policies": [
-          {
-            "PolicyDocument": {
-              "Statement": [
-                {
-                  "Action": [
-                    "ssm:GetParameter",
-                  ],
-                  "Effect": "Allow",
-                  "Resource": {
-                    "Fn::Join": [
-                      "",
-                      [
-                        "arn:",
-                        {
-                          "Ref": "AWS::Partition",
-                        },
-                        ":ssm:us-east-1:111111111111:parameter/cdk/EdgeFunctionArn/*",
-                      ],
-                    ],
-                  },
-                },
-              ],
-              "Version": "2012-10-17",
-            },
-            "PolicyName": "Inline",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Role",
-    },
     "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
       "DependsOn": [
         "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
@@ -13523,103 +13421,186 @@ def sort_filter_rules(json_obj):
       "Type": "AWS::CloudWatch::Alarm",
     },
     "EditSessionsD9FDF6CF": {
-      "DeletionPolicy": "Delete",
       "Properties": {
-        "AttributeDefinitions": [
+        "Comment": "Edit session routes. Delete the keys when a session ends; the store has no expiry.",
+        "Name": "abc-123-orders-edit-sessions",
+        "Tags": [
           {
-            "AttributeName": "hostname",
-            "AttributeType": "S",
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:pr-number",
+            "Value": "7",
+          },
+          {
+            "Key": "platform:preview-id",
+            "Value": "abc-123",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
           },
         ],
-        "BillingMode": "PAY_PER_REQUEST",
-        "KeySchema": [
-          {
-            "AttributeName": "hostname",
-            "KeyType": "HASH",
-          },
-        ],
-        "Replicas": [
-          {
-            "DeletionProtectionEnabled": false,
-            "PointInTimeRecoverySpecification": {
-              "PointInTimeRecoveryEnabled": false,
+      },
+      "Type": "AWS::CloudFront::KeyValueStore",
+    },
+    "EditSessionsRouter5FC5C3BD": {
+      "Properties": {
+        "AutoPublish": true,
+        "FunctionCode": "import cf from 'cloudfront';
+const kvs = cf.kvs();
+const ROUTE_SUFFIX = "#route";
+const TOKEN_SUFFIX = "#token";
+const PAGE = "<!doctype html><meta charset=utf-8><title>Opening edit session</title><p id=m>Opening the edit session…</p><script>var t=Date.now(),n=0;function say(x){document.getElementById(\\"m\\").textContent=x}function tick(){if(Date.now()-t>90000){say(\\"The edit session did not become reachable. Start it again.\\");return}fetch(location.href,{cache:\\"no-store\\",redirect:\\"manual\\"}).then(function(r){if(r.type===\\"opaqueredirect\\"){n++;return}if(r.status<200||r.status>=400){n=0;return}return r.text().then(function(b){n=b.indexOf(\\"microvm-session-wait\\")<0?n+1:0})}).catch(function(){n=0}).then(function(){if(n>=3)location.reload();else setTimeout(tick,1000)})}tick();</script><!-- microvm-session-wait -->";
+
+function hostName(value) {
+  if (!value) return '';
+  var withoutPort = String(value).replace(/:\\d+$/, '');
+  var host = withoutPort.trim().replace(/\\.$/, '').toLowerCase();
+  if (!host || !/^[a-z0-9.-]+$/.test(host)) return '';
+  if (host.charAt(0) === '.' || host.charAt(host.length - 1) === '.' || host.indexOf('..') >= 0) return '';
+  return host;
+}
+
+function originHost(value) {
+  var raw = String(value || '').trim();
+  if (!raw) return '';
+  var lower = raw.toLowerCase();
+  if (lower.indexOf('http://') === 0) return '';
+  if (lower.indexOf('https://') === 0) raw = raw.slice('https://'.length);
+  if (!raw || raw.indexOf('@') >= 0 || raw.indexOf('/') >= 0 || raw.indexOf('?') >= 0 || raw.indexOf('#') >= 0) return '';
+  return hostName(raw);
+}
+
+function text(status, description, body) {
+  return {
+    statusCode: status,
+    statusDescription: description,
+    headers: {
+      'content-type': { value: 'text/plain; charset=utf-8' },
+      'cache-control': { value: 'no-store' },
+    },
+    body: body,
+  };
+}
+
+function waiting() {
+  return {
+    statusCode: 200,
+    statusDescription: 'OK',
+    headers: {
+      'content-type': { value: 'text/html; charset=utf-8' },
+      'cache-control': { value: 'no-store' },
+    },
+    body: PAGE,
+  };
+}
+
+async function read(key) {
+  try {
+    return await kvs.get(key);
+  } catch (error) {
+    return '';
+  }
+}
+
+async function handler(event) {
+  var request = event.request;
+  var header = request.headers.host;
+  var host = hostName(header && header.value);
+  if (!host) return text(400, 'Bad Request', 'Missing viewer host');
+  var routeRaw = await read(host + ROUTE_SUFFIX);
+  var token = await read(host + TOKEN_SUFFIX);
+  if (!routeRaw || !token) return waiting();
+  var route;
+  try {
+    route = JSON.parse(routeRaw);
+  } catch (error) {
+    return text(502, 'Bad Gateway', 'Edit session route is invalid');
+  }
+  if (!route || typeof route.domain !== 'string' || typeof route.expiresAt !== 'number') {
+    return text(502, 'Bad Gateway', 'Edit session route is invalid');
+  }
+  if (route.expiresAt <= Math.floor(Date.now() / 1000)) return waiting();
+  var domain = originHost(route.domain);
+  if (!domain) return text(502, 'Bad Gateway', 'Session endpoint is invalid');
+  var port = route.port === undefined || route.port === '' ? '3000' : String(route.port);
+  if (!/^[1-9]\\d{0,4}$/.test(port) || Number(port) > 65535) {
+    return text(502, 'Bad Gateway', 'Session port is invalid');
+  }
+  delete request.headers['x-aws-proxy-auth'];
+  delete request.headers['x-aws-proxy-port'];
+  cf.updateRequestOrigin({
+    domainName: domain,
+    hostHeader: domain,
+    customHeaders: {
+      'x-aws-proxy-auth': token,
+      'x-aws-proxy-port': port,
+    },
+  });
+  return request;
+}
+",
+        "FunctionConfig": {
+          "Comment": "Selects the MicroVM for an edit session and injects the proxy token.",
+          "KeyValueStoreAssociations": [
+            {
+              "KeyValueStoreARN": {
+                "Fn::GetAtt": [
+                  "EditSessionsD9FDF6CF",
+                  "Arn",
+                ],
+              },
             },
-            "Region": "eu-west-1",
-            "Tags": [
-              {
-                "Key": "platform:env",
-                "Value": "dev",
-              },
-              {
-                "Key": "platform:managed-by",
-                "Value": "outcrop",
-              },
-              {
-                "Key": "platform:pr-number",
-                "Value": "7",
-              },
-              {
-                "Key": "platform:preview-id",
-                "Value": "abc-123",
-              },
-              {
-                "Key": "platform:project",
-                "Value": "Example Platform",
-              },
-              {
-                "Key": "platform:repository",
-                "Value": "example-org/orders",
-              },
-              {
-                "Key": "platform:service",
-                "Value": "orders",
-              },
-            ],
+          ],
+          "Runtime": "cloudfront-js-2.0",
+        },
+        "Name": "abc-123-orders-edit-sessions-router",
+        "Tags": [
+          {
+            "Key": "platform:env",
+            "Value": "dev",
+          },
+          {
+            "Key": "platform:managed-by",
+            "Value": "outcrop",
+          },
+          {
+            "Key": "platform:pr-number",
+            "Value": "7",
+          },
+          {
+            "Key": "platform:preview-id",
+            "Value": "abc-123",
+          },
+          {
+            "Key": "platform:project",
+            "Value": "Example Platform",
+          },
+          {
+            "Key": "platform:repository",
+            "Value": "example-org/orders",
+          },
+          {
+            "Key": "platform:service",
+            "Value": "orders",
           },
         ],
-        "SSESpecification": {
-          "SSEEnabled": false,
-        },
-        "TableName": "abc-123-orders-edit-sessions",
-        "TimeToLiveSpecification": {
-          "AttributeName": "expiresAt",
-          "Enabled": true,
-        },
       },
-      "Type": "AWS::DynamoDB::GlobalTable",
-      "UpdateReplacePolicy": "Delete",
-    },
-    "EditSessionsOriginRequestArnReader3188559C": {
-      "DeletionPolicy": "Delete",
-      "Properties": {
-        "ParameterName": "/cdk/EdgeFunctionArn/eu-west-1/KitchenSink/EditSessions/OriginRequest",
-        "RefreshToken": "OriginRequestCurrentVersionD6F77E9Fa6aa26acf63e981ec8767f32ac0c420e",
-        "Region": "us-east-1",
-        "ServiceToken": {
-          "Fn::GetAtt": [
-            "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A",
-            "Arn",
-          ],
-        },
-      },
-      "Type": "Custom::CrossRegionStringParameterReader",
-      "UpdateReplacePolicy": "Delete",
-    },
-    "EditSessionsViewerHostArnReaderCF72F041": {
-      "DeletionPolicy": "Delete",
-      "Properties": {
-        "ParameterName": "/cdk/EdgeFunctionArn/eu-west-1/KitchenSink/EditSessions/ViewerHost",
-        "RefreshToken": "ViewerHostCurrentVersion5BEF4F16ad706438adb57a3b36fcebb68cef2974",
-        "Region": "us-east-1",
-        "ServiceToken": {
-          "Fn::GetAtt": [
-            "CustomCrossRegionStringParameterReaderCustomResourceProviderHandler65B5F33A",
-            "Arn",
-          ],
-        },
-      },
-      "Type": "Custom::CrossRegionStringParameterReader",
-      "UpdateReplacePolicy": "Delete",
+      "Type": "AWS::CloudFront::Function",
     },
     "FirewallAssociation10031DE0F": {
       "Properties": {
@@ -14310,11 +14291,10 @@ def sort_filter_rules(json_obj):
             },
             {
               "Action": [
-                "dynamodb:BatchWriteItem",
-                "dynamodb:PutItem",
-                "dynamodb:UpdateItem",
-                "dynamodb:DeleteItem",
-                "dynamodb:DescribeTable",
+                "cloudfront-keyvaluestore:DescribeKeyValueStore",
+                "cloudfront-keyvaluestore:PutKey",
+                "cloudfront-keyvaluestore:DeleteKey",
+                "cloudfront-keyvaluestore:UpdateKeys",
               ],
               "Effect": "Allow",
               "Resource": {
@@ -19357,39 +19337,7 @@ def sort_filter_rules(json_obj):
                   "QueueName",
                 ],
               },
-              "",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":0,"y":157,"properties":{"view":"timeSeries","title":"Table edit-sessions: capacity","region":"",
-              {
-                "Ref": "AWS::Region",
-              },
-              "","metrics":[["AWS/DynamoDB","ConsumedReadCapacityUnits","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","ConsumedWriteCapacityUnits","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":8,"y":157,"properties":{"view":"timeSeries","title":"Table edit-sessions: throttles","region":"",
-              {
-                "Ref": "AWS::Region",
-              },
-              "","metrics":[["AWS/DynamoDB","ReadThrottleEvents","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","WriteThrottleEvents","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":157,"properties":{"view":"timeSeries","title":"Table edit-sessions: errors","region":"",
-              {
-                "Ref": "AWS::Region",
-              },
-              "","metrics":[["AWS/DynamoDB","UserErrors",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}],["AWS/DynamoDB","ConditionalCheckFailedRequests","TableName","",
-              {
-                "Ref": "EditSessionsD9FDF6CF",
-              },
-              "",{"accountId":"111111111111","region":"eu-west-1","stat":"Sum"}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":163,"properties":{"title":"Alarms","alarms":["",
+              "",{"stat":"Maximum","yAxis":"right"}]],"yAxis":{}}},{"type":"alarm","width":24,"height":3,"x":0,"y":157,"properties":{"title":"Alarms","alarms":["",
               {
                 "Fn::GetAtt": [
                   "OrdersThrottlesAlarm7519FA31",

@@ -7,6 +7,8 @@ export const ResourceKind = {
   Stack: "stack",
   S3Bucket: "s3Bucket",
   LambdaFunction: "lambdaFunction",
+  /** CloudFront Function name and KeyValueStore name. Both allow 64 characters. */
+  CloudFrontName: "cloudFrontName",
   LambdaLayer: "lambdaLayer",
   MicrovmImage: "microvmImage",
   SqsQueue: "sqsQueue",
@@ -74,6 +76,7 @@ export const RESOURCE_KIND_RULES: Readonly<Record<ResourceKind, ResourceKindRule
   stack: rule(128, KEBAB),
   s3Bucket: rule(63, KEBAB_LOWER, true),
   lambdaFunction: rule(64, KEBAB_UNDERSCORE),
+  cloudFrontName: rule(64, KEBAB_UNDERSCORE),
   lambdaLayer: rule(64, KEBAB_UNDERSCORE),
   microvmImage: rule(64, /[^a-zA-Z0-9_-]/g),
   sqsQueue: rule(80, KEBAB_UNDERSCORE),
